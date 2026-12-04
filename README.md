@@ -3,8 +3,7 @@
 OS Info is a small, native Windows utility for viewing and copying operating-system and hardware details.
 It also lists detected .NET runtimes and generates a descriptive name suitable for a VirtualBox machine.
 
-This README is the application's user guide and project documentation. The application has no separate Help
-window or About dialog.
+This README is the application's user guide and project documentation.
 
 ## Quick start
 
@@ -12,7 +11,10 @@ window or About dialog.
 2. Read the information in the main window. You can select and copy text from every field.
 3. Click **Refresh** or press **F5** to read all information again.
 4. Click **Copy** to copy the complete displayed report to the clipboard.
-5. Click **Close** or press **Esc** to exit.
+5. Click **Print** to print the displayed report.
+6. Click **About** to view the version and license. Use **Ctrl+F** to search the license, **F3** or
+   **Shift+F3** to repeat the search, and **Ctrl+P** to print it.
+7. Click **Close** or press **Esc** to exit.
 
 The executable is a 32-bit Win32 application. It does not require Delphi, Delphi runtime packages, or .NET to
 be installed on the computer on which it runs. VirtualBox is also optional: OS Info works on physical machines
@@ -192,7 +194,7 @@ and the active theme support them. The appearance therefore follows the running 
 
 ## Building with Delphi 7
 
-Use Borland Delphi 7 and its standard VCL units. No third-party components or runtime packages are required.
+Use Borland Delphi 7 and its standard VCL units. TRegExpr is bundled as source. No runtime packages are required.
 The established build environment for this project is the Windows 2000 virtual machine with Delphi 7.
 
 1. Make the complete project folder available in that environment.
@@ -210,7 +212,7 @@ project name remains OSInfo. Version information is supplied by `Resources\osinf
 
 ### Icon and embedded resources
 
-Replace `Resources\icon.ico` with the desired icon under the same filename, then build the project again.
+Replace `Resources\osinfo.ico` with the desired icon under the same filename, then build the project again.
 The project associates `Resources\osinfo.rc` with its compiled `Resources\osinfo.res` resource, so the Delphi
 IDE's build workflow compiles and embeds these resources. Selecting the icon again in Delphi is unnecessary.
 
@@ -256,7 +258,7 @@ is verified and preserved. When no signer is configured, unsigned executables re
 | `Source\HardwareInfo.pas` | CPU, RAM, system-volume queries, and the `ShowSize` formatter. |
 | `Source\DotNetInfo.pas` | .NET Framework and shared-runtime detection. |
 | `Source\SelectionEdit.pas` | Extended word/line selection, dragging, and Ctrl+A for edit controls. |
-| `Resources\icon.ico` | Source icon embedded as `MAINICON`. |
+| `Resources\osinfo.ico` | Source icon embedded as `MAINICON`. |
 | `Resources\osinfo.rc` | Resource Compiler script for the icon, manifest, and version information. |
 | `Resources\osinfo.manifest` | XML application manifest requesting Common Controls version 6. |
 | `Resources\osinfo.res` | Compiled resources used by the build. |

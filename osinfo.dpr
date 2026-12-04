@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.1.0
+Last modified for version 2.0.0.0
 }
 
 program osinfo;
@@ -34,11 +34,22 @@ uses
     SelectionEdit in 'Source\SelectionEdit.pas',
     HardwareInfo in 'Source\HardwareInfo.pas',
     DotNetInfo in 'Source\DotNetInfo.pas',
-    MainForm in 'Source\MainForm.pas' {MainForm};
+    WindowStateGeometry in 'Source\WindowStateGeometry.pas',
+    PersistWindowState in 'Source\PersistWindowState.pas',
+    FindForm in 'Source\FindForm.pas' {FindForm},
+    RegExpr in 'Source\RegExpr.pas',
+    ModernPrintDialog in 'Source\ModernPrintDialog.pas',
+    LinkLabel in 'Source\LinkLabel.pas',
+    AboutForm in 'Source\AboutForm.pas' {AboutForm},
+    MainForm in 'Source\MainForm.pas' {MainWindow};
 
 begin
     Application.Initialize;
-    Application.Title := 'OS Info';
-    Application.CreateForm(TMainForm, Form);
+    Application.CreateForm(TMainForm, MainWindow);
+    if not AttachSingleInstance(MainWindow) then
+    begin
+        Exit;
+    end;
+    MainWindow.RefreshInformation;
     Application.Run;
 end.

@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.1.1
+Last modified for version 2.0.0.0
 }
 
 unit WindowsRelease;
@@ -63,6 +63,7 @@ const
     VistaBeta1Build = 5112;
     VistaNameDate = '050722';
 
+// Reads and trims a Windows build metadata value from the registry.
 function ReadMetadataValue(Reg: TRegistry; const Name: string): string;
 begin
     Result := '';
@@ -75,6 +76,7 @@ begin
     end;
 end;
 
+// Reads the ReactOS version information embedded in the specified file.
 function ReadReactOSVersion(VersionInfo: Pointer; const FileInfo: TVSFixedFileInfo): string;
 var
     Translation: PVersionTranslation;
@@ -113,6 +115,7 @@ begin
     end;
 end;
 
+// Maps a known Windows build number to its feature release name.
 function KnownWindowsFeatureVersion(Build: DWORD): string;
 begin
     Result := '';
@@ -141,6 +144,7 @@ begin
     end;
 end;
 
+// Obtains the Windows feature release from registry metadata or the build number.
 function ReadWindowsFeatureVersion(Build: DWORD): string;
 var
     Reg: TRegistry;
@@ -178,6 +182,7 @@ begin
     end;
 end;
 
+// Reads the Windows product name and build-lab strings.
 procedure ReadWindowsBuildMetadata(out ProductName, BuildLab: string);
 var
     Reg: TRegistry;
@@ -209,6 +214,7 @@ begin
     end;
 end;
 
+// Extracts the build date from a Windows build-lab string.
 function CompilationDate(const BuildLab: string): string;
 var
     Tail: string;
@@ -237,11 +243,13 @@ begin
     end;
 end;
 
+// Checks whether the kernel version matches an NT 6.0 build.
 function MatchesNt60Kernel(Build: DWORD; const Kernel: TWindowsFileVersion): Boolean;
 begin
     Result := Kernel.Available and (Kernel.Major = 6) and (Kernel.Minor = 0) and (Kernel.Build = Build);
 end;
 
+// Distinguishes retail Vista kernels from prerelease revisions of the same builds.
 function ReleasedVistaKernel(Build: DWORD; const Kernel: TWindowsFileVersion): Boolean;
 var
     MinimumRevision: DWORD;
@@ -257,6 +265,7 @@ begin
         and (Kernel.Revision >= MinimumRevision);
 end;
 
+// Selects the client release name for Vista and its development builds.
 function VistaClientName(Build: DWORD; const Kernel: TWindowsFileVersion;
     const ProductName, BuildLab: string): string;
 var
@@ -311,6 +320,7 @@ begin
     end;
 end;
 
+// Selects the prerelease Longhorn Server name when the build matches.
 function LonghornServerName(Build: DWORD; const Kernel: TWindowsFileVersion;
     const ProductName: string): string;
 begin
@@ -337,6 +347,7 @@ begin
     end;
 end;
 
+// Identifies Windows development, PE, and prerelease names from build metadata.
 function WindowsDevelopmentName(Major, Minor, Build: DWORD; IsServer: Boolean;
     const Kernel: TWindowsFileVersion; const ProductName, BuildLab: string): string;
 var

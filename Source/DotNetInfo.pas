@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.0.0
+Last modified for version 2.0.0.0
 }
 
 // Detects installed Framework releases and shared runtimes without loading their binaries.
@@ -41,8 +41,8 @@ uses
 const
     FrameworkRoot = '\SOFTWARE\Microsoft\NET Framework Setup\NDP\';
     Framework10Key = '\SOFTWARE\Microsoft\.NETFramework\Policy\v1.0';
-    Framework10ServicePackKey = '\SOFTWARE\Microsoft\Active Setup\Installed Components\' +
-        '{78705F0D-E8DB-4B2D-8193-982BDDA15ECD}';
+    Framework10ServicePackKey = '\SOFTWARE\Microsoft\Active Setup\Installed Components\'
+        + '{78705F0D-E8DB-4B2D-8193-982BDDA15ECD}';
 
 // Maps the Framework 4 Release registry value to its installed product version.
 function Framework4Name(ReleaseKey: Integer): string;

@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.1.0
+Last modified for version 2.0.0.0
 }
 
 // Displays system details and handles refresh, copying, and extended edit selection.
@@ -30,7 +30,8 @@ unit MainForm;
 interface
 
 uses
-    Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, SelectionEdit, WindowsRelease;
+    Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, SelectionEdit,
+    WindowsRelease, AboutForm;
 
 type
     // Owns the information controls and their edit-selection handlers.
@@ -53,7 +54,12 @@ type
         DotNetEdit: TEdit;
         RefreshButton: TButton;
         CopyButton: TButton;
+        PrintButton: TButton;
+        AboutButton: TButton;
         CloseButton: TButton;
+
+        procedure PrintClick(Sender: TObject);
+        procedure AboutClick(Sender: TObject);
 
         // Applies the Windows font and icon, fills fields, and installs edit-selection handlers.
         procedure FormCreate(Sender: TObject);
@@ -71,6 +77,7 @@ type
         procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 
     private
+        FAboutForm: TAboutForm;
         FOperatingSystemSelection: TSelectionEditHandler;
         FVirtualBoxSelection: TSelectionEditHandler;
         FProcessorSelection: TSelectionEditHandler;
@@ -79,6 +86,9 @@ type
         FMemorySelection: TSelectionEditHandler;
         FSystemDiskSelection: TSelectionEditHandler;
         FDotNetSelection: TSelectionEditHandler;
+        FPrinting: Boolean;
+
+        function ReportText: string;
 
         // Reads kernel32.dll's file version; Win9x uses its three-part display format.
         function GetKernelVersion(LegacyFormat: Boolean; out Version: TWindowsFileVersion;
@@ -90,9 +100,6 @@ type
         // Applies the current Windows message font to the form and inheriting controls.
         procedure ApplySystemDialogFont;
 
-        // Reloads every displayed value, including available .NET runtimes and current free capacities.
-        procedure RefreshInformation;
-
     protected
         // Reapplies the Windows font after the system broadcasts a settings change.
         procedure WMSettingChange(var Message: TWMSettingChange); message WM_SETTINGCHANGE;
@@ -101,20 +108,24 @@ type
         procedure WMUpdateUIState(var Message: TMessage); message WM_UPDATEUISTATE;
 
     public
+        // Reloads every displayed value, including available .NET runtimes and current free capacities.
+        procedure RefreshInformation;
+
         // Detaches edit hooks before the form destroys their controls.
         destructor Destroy; override;
     end;
 
 var
-    Form: TMainForm;
+    MainWindow: TMainForm;
 
 implementation
 
 uses
-    HardwareInfo, DotNetInfo, Clipbrd;
+    HardwareInfo, DotNetInfo, Clipbrd, ModernPrintDialog;
 
 // Windows product/suite identifiers and the Windows 95 display release number.
 const
+    ProductName = 'OS Info';
     NTWorkstationProductType = 1;
     NTEnterpriseSuite = $0002;
     NTDatacenterSuite = $0080;
@@ -167,8 +178,8 @@ begin
 
     GetMem(Buffer, Size);
     try
-        if GetFileVersionInfo(PChar(FileName), 0, Size, Buffer) and
-            VerQueryValue(Buffer, '\', Pointer(Info), InfoSize) then
+        if GetFileVersionInfo(PChar(FileName), 0, Size, Buffer)
+            and VerQueryValue(Buffer, '\', Pointer(Info), InfoSize) then
         begin
             Version.Available := True;
             Version.Major := HiWord(Info.dwFileVersionMS);
@@ -350,7 +361,7 @@ begin
     KernelVersion := GetKernelVersion(OS.dwPlatformId = VER_PLATFORM_WIN32_WINDOWS,
         Kernel, ReactOSVersion);
     if (OS.dwPlatformId = VER_PLATFORM_WIN32_NT)
-            and ((OS.dwMajorVersion = 5) or ((OS.dwMajorVersion = 6) and (OS.dwMinorVersion = 0))) then
+        and ((OS.dwMajorVersion = 5) or (OS.dwMajorVersion = 6) and (OS.dwMinorVersion = 0)) then
     begin
         DevelopmentName := WindowsDevelopmentName(OS.dwMajorVersion, OS.dwMinorVersion,
             BuildNumber, IsServer, Kernel, ProductName, BuildLab);
@@ -456,6 +467,10 @@ end;
 // Detaches edit hooks before the form destroys their controls.
 destructor TMainForm.Destroy;
 begin
+    if HandleAllocated then
+    begin
+        CancelInformationPrint(Handle);
+    end;
     FreeAndNil(FDotNetSelection);
     FreeAndNil(FSystemDiskSelection);
     FreeAndNil(FMemorySelection);
@@ -526,10 +541,10 @@ end;
 // Applies the Windows font and icon, fills fields, and installs edit-selection handlers.
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
+    Application.Title := ProductName;
     ApplySystemDialogFont;
     Icon.Handle := CopyIcon(LoadIcon(HInstance, 'MAINICON'));
     Application.Icon.Assign(Icon);
-    RefreshInformation;
     FOperatingSystemSelection := TSelectionEditHandler.Create(Self, OperatingSystemEdit);
     FVirtualBoxSelection := TSelectionEditHandler.Create(Self, VirtualBoxNameEdit);
     FProcessorSelection := TSelectionEditHandler.Create(Self, ProcessorEdit);
@@ -546,17 +561,62 @@ begin
     RefreshInformation;
 end;
 
-// Copies the displayed snapshot, including every label and value, in the visual tab order.
+// Returns the displayed snapshot, including every label and value, in the visual tab order.
+function TMainForm.ReportText: string;
+begin
+    Result := OperatingSystemLabel.Caption + ': ' + OperatingSystemEdit.Text + #13#10
+        + VirtualBoxNameLabel.Caption + ': ' + VirtualBoxNameEdit.Text + #13#10
+        + ProcessorLabel.Caption + ': ' + ProcessorEdit.Text + #13#10
+        + ArchitectureLabel.Caption + ': ' + ArchitectureEdit.Text + #13#10
+        + ProcessorCountLabel.Caption + ': ' + ProcessorCountEdit.Text + #13#10
+        + MemoryLabel.Caption + ': ' + MemoryEdit.Text + #13#10
+        + SystemDiskLabel.Caption + ': ' + SystemDiskEdit.Text + #13#10
+        + DotNetLabel.Caption + ': ' + DotNetEdit.Text;
+end;
+
+// Copies the complete displayed system report to the clipboard.
 procedure TMainForm.CopyButtonClick(Sender: TObject);
 begin
-    Clipboard.AsText := OperatingSystemLabel.Caption + ': ' + OperatingSystemEdit.Text + #13#10 +
-        VirtualBoxNameLabel.Caption + ': ' + VirtualBoxNameEdit.Text + #13#10 +
-        ProcessorLabel.Caption + ': ' + ProcessorEdit.Text + #13#10 +
-        ArchitectureLabel.Caption + ': ' + ArchitectureEdit.Text + #13#10 +
-        ProcessorCountLabel.Caption + ': ' + ProcessorCountEdit.Text + #13#10 +
-        MemoryLabel.Caption + ': ' + MemoryEdit.Text + #13#10 +
-        SystemDiskLabel.Caption + ': ' + SystemDiskEdit.Text + #13#10 +
-        DotNetLabel.Caption + ': ' + DotNetEdit.Text;
+    Clipboard.AsText := ReportText;
+end;
+
+// Prints the displayed system report using the application's print settings.
+procedure TMainForm.PrintClick(Sender: TObject);
+begin
+    if FPrinting then
+    begin
+        Exit;
+    end;
+    FPrinting := True;
+    try
+        try
+            PrintInformation(Handle, Caption, ReportText, '', Font, Screen.PixelsPerInch, True);
+        except
+            on E: Exception do
+            begin
+                ShowPrintError(Handle, E.Message);
+            end;
+        end;
+    finally
+        FPrinting := False;
+    end;
+end;
+
+// Creates the shared About form with OS Info metadata and opens it modally.
+procedure TMainForm.AboutClick(Sender: TObject);
+var
+    Product: TAboutProduct;
+begin
+    if FAboutForm = nil then
+    begin
+        Product.Name := ProductName;
+        Product.Description := 'Brief Windows system information.';
+        Product.WebsiteUrl := 'https://github.com/fortsoft-eu/osinfo';
+        Product.CopyrightNotice := WideString('Copyright ') + WideChar($00A9) + ' Petr ' + WideChar($010C)
+            + 'ervinka - FortSoft 2026';
+        FAboutForm := TAboutForm.Create(Self, Product, True);
+    end;
+    FAboutForm.ShowAbout(Handle);
 end;
 
 // Closes the main form; the button also handles Escape through its Cancel property.

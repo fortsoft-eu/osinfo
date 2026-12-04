@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.0.0.0
+Last modified for version 2.0.0.0
 }
 
 unit SelectionEdit;
@@ -51,10 +51,12 @@ type
     private
         FEdit: TCustomEdit;
         FPreviousWindowProc: TWndMethod;
+        FLeftMargin: Integer;
         FTickCount64: TSelectionTickCount64;
         FStringType: TSelectionStringType;
         FText: string;
         FUnit: TSelectionUnit;
+        FDragging: Boolean;
         FClickCount: Integer;
         FClickTime: Int64;
         FClickPoint: TPoint;
@@ -78,15 +80,35 @@ type
         procedure BeginSelection(const Point: TPoint; ButtonState: WPARAM);
         procedure WindowProc(var Message: TMessage);
     public
-        constructor Create(AOwner: TComponent; AEdit: TCustomEdit); reintroduce;
+        constructor Create(AOwner: TComponent; AEdit: TCustomEdit; ALeftMargin: Integer = -1); reintroduce;
         destructor Destroy; override;
     end;
 
+function CreateNativeSelectionEdit(EditWindow: HWND): TCustomEdit;
+
 implementation
+
+uses
+    SysUtils;
+
+type
+    TNativeEditAdapter = class(StdCtrls.TEdit)
+    private
+        FOriginalProc: Pointer;
+        FBridge: Pointer;
+        FSelection: TSelectionEditHandler;
+        procedure NativeMessage(var Message: TMessage);
+    public
+        procedure DefaultHandler(var Message); override;
+        constructor Create(EditWindow: HWND); reintroduce;
+        destructor Destroy; override;
+        procedure SetFocus; override;
+    end;
 
 // Win32 message and character-class values used by the edit handler.
 const
     SelectionScrollTimer = $CC02;
+    SelectionUnwrappedMemo = ES_MULTILINE or ES_AUTOHSCROLL;
     SelectionCType1 = 1;
     SelectionCType3 = 3;
     SelectionDigit = $0004;
@@ -98,25 +120,89 @@ const
     SelectionXButtonDown = $020B;
     SelectionXButtonDoubleClick = $020D;
 
+// Attaches selection handling to an existing native edit window.
+constructor TNativeEditAdapter.Create(EditWindow: HWND);
+begin
+    inherited Create(nil);
+    FBridge := MakeObjectInstance(NativeMessage);
+    FOriginalProc := Pointer(SetWindowLong(EditWindow, GWL_WNDPROC, Longint(FBridge)));
+    Win32Check(FOriginalProc <> nil);
+    WindowHandle := EditWindow;
+    FSelection := TSelectionEditHandler.Create(Self, Self);
+end;
+
+// Restores the native window procedure and releases the edit wrapper.
+destructor TNativeEditAdapter.Destroy;
+begin
+    FreeAndNil(FSelection);
+    if IsWindow(WindowHandle) then
+    begin
+        SetWindowLong(WindowHandle, GWL_WNDPROC, Longint(FOriginalProc));
+    end;
+    FreeObjectInstance(FBridge);
+    WindowHandle := 0;
+    FOriginalProc := nil;
+    inherited Destroy;
+end;
+
+// Forwards native edit messages through the VCL selection hook.
+procedure TNativeEditAdapter.NativeMessage(var Message: TMessage);
+begin
+    WindowProc(Message);
+end;
+
+// Calls the original native edit window procedure for unhandled messages.
+procedure TNativeEditAdapter.DefaultHandler(var Message);
+begin
+    if FOriginalProc = nil then
+    begin
+        inherited DefaultHandler(Message);
+    end
+    else
+    begin
+        with TMessage(Message) do
+        begin
+            Result := CallWindowProc(FOriginalProc, WindowHandle, Msg, WParam, LParam);
+        end;
+    end;
+end;
+
+// Sets keyboard focus directly on the native edit.
+procedure TNativeEditAdapter.SetFocus;
+begin
+    Windows.SetFocus(WindowHandle);
+end;
+
+// Creates a selection handler around the native edit inside a combo box.
+function CreateNativeSelectionEdit(EditWindow: HWND): TCustomEdit;
+begin
+    Result := TNativeEditAdapter.Create(EditWindow);
+end;
+
 // Installs the edit hook and enables native click positioning on NT 3.x,
 // whose edit control does not implement EM_CHARFROMPOS.
-constructor TSelectionEditHandler.Create(AOwner: TComponent; AEdit: TCustomEdit);
+constructor TSelectionEditHandler.Create(AOwner: TComponent; AEdit: TCustomEdit; ALeftMargin: Integer);
 var
     Kernel: HMODULE;
     VersionInfo: TOSVersionInfo;
 begin
     inherited Create(AOwner);
     FEdit := AEdit;
+    FLeftMargin := ALeftMargin;
     FillChar(VersionInfo, SizeOf(VersionInfo), 0);
     VersionInfo.dwOSVersionInfoSize := SizeOf(VersionInfo);
-    FUseNativePosition := GetVersionEx(VersionInfo) and
-        (VersionInfo.dwPlatformId = VER_PLATFORM_WIN32_NT) and
-        (VersionInfo.dwMajorVersion < 4);
+    FUseNativePosition := GetVersionEx(VersionInfo)
+        and (VersionInfo.dwPlatformId = VER_PLATFORM_WIN32_NT)
+        and (VersionInfo.dwMajorVersion < 4);
     Kernel := GetModuleHandle('kernel32.dll');
     FTickCount64 := TSelectionTickCount64(GetProcAddress(Kernel, 'GetTickCount64'));
     FStringType := TSelectionStringType(GetProcAddress(Kernel, 'GetStringTypeA'));
     FPreviousWindowProc := FEdit.WindowProc;
     FEdit.WindowProc := WindowProc;
+    if FLeftMargin >= 0 then
+    begin
+        SendMessage(FEdit.Handle, EM_SETMARGINS, EC_LEFTMARGIN, FLeftMargin);
+    end;
 end;
 
 // Stops any gesture and restores the edit's original window procedure.
@@ -218,7 +304,7 @@ begin
 
     Hit := SendMessage(FEdit.Handle, EM_CHARFROMPOS, 0,
         Longint(Word(HitPoint.X)) or Longint(Word(HitPoint.Y)) shl 16);
-    if Hit = 0 then
+    if (Hit = -1) or FUseNativePosition and (Hit = 0) then
     begin
         Result := MeasuredPosition(HitPoint, Area);
         Exit;
@@ -417,8 +503,8 @@ begin
         FStringType(LOCALE_USER_DEFAULT, SelectionCType1, @Character, 1, @Basic);
         FStringType(LOCALE_USER_DEFAULT, SelectionCType3, @Character, 1, @Extended);
     end;
-    if (Basic and (SelectionAlpha or SelectionDigit) <> 0) or
-        (Extended and (SelectionNonspacing or SelectionDiacritic or SelectionVowelMark) <> 0) then
+    if (Basic and (SelectionAlpha or SelectionDigit) <> 0)
+        or (Extended and (SelectionNonspacing or SelectionDiacritic or SelectionVowelMark) <> 0) then
     begin
         Result := ctWord;
     end
@@ -475,9 +561,26 @@ end;
 
 // Finds a logical line without its terminating CR, LF or CRLF.
 procedure TSelectionEditHandler.LineBounds(Position: Integer; var Start, Finish: Integer);
+var
+    EditHandle: HWND;
+    Line: Integer;
+    LineStart: Integer;
 begin
-    if (Position > 0) and (Position < Length(FText)) and
-        (FText[Position + 1] = #10) and (FText[Position] = #13) then
+    EditHandle := FEdit.Handle;
+    if GetWindowLong(EditHandle, GWL_STYLE) and SelectionUnwrappedMemo = SelectionUnwrappedMemo then
+    begin
+        Line := SendMessage(EditHandle, EM_LINEFROMCHAR, Position, 0);
+        LineStart := SendMessage(EditHandle, EM_LINEINDEX, Line, 0);
+        if LineStart >= 0 then
+        begin
+            Start := LineStart;
+            Finish := Start + SendMessage(EditHandle, EM_LINELENGTH, Start, 0);
+            Exit;
+        end;
+    end;
+
+    if (Position > 0) and (Position < Length(FText))
+        and (FText[Position + 1] = #10) and (FText[Position] = #13) then
     begin
         Dec(Position);
     end;
@@ -500,6 +603,7 @@ var
     EditHandle: HWND;
 begin
     FUnit := suNone;
+    FDragging := False;
     FText := '';
     if not FEdit.HandleAllocated then
     begin
@@ -541,7 +645,7 @@ begin
     end;
 end;
 
-// Preserves the NT 3.x anchor inside the click rectangle, then extends by whole units on drag.
+// Keeps the original word or line selected until the pointer moves outside the click rectangle.
 procedure TSelectionEditHandler.UpdateSelection(const Point: TPoint; Scroll: Boolean);
 var
     Position: Integer;
@@ -549,10 +653,13 @@ var
     Finish: Integer;
 begin
     FMousePoint := Point;
-    if FUseNativePosition and ContinuesClickSequence(Point, FClickTime) then
+    if not FDragging then
     begin
-        SendMessage(FEdit.Handle, EM_SETSEL, FAnchorStart, FAnchorEnd);
-        Exit;
+        if ContinuesClickSequence(Point, FClickTime) then
+        begin
+            Exit;
+        end;
+        FDragging := True;
     end;
     if Scroll then
     begin
@@ -592,7 +699,7 @@ var
     Position: Integer;
 begin
     FText := FEdit.Text;
-    if FUseNativePosition and Odd(FClickCount) then
+    if FUseNativePosition and (FClickCount = 3) then
     begin
         Position := FAnchorStart;
     end
@@ -604,7 +711,7 @@ begin
     begin
         Position := SelectionPosition(Point);
     end;
-    if Odd(FClickCount) then
+    if FClickCount = 3 then
     begin
         FUnit := suLine;
         LineBounds(Position, FAnchorStart, FAnchorEnd);
@@ -629,6 +736,14 @@ var
     KeyMessage: PMsg;
 begin
     case Message.Msg of
+        EM_SETMARGINS:
+        begin
+            if FLeftMargin >= 0 then
+            begin
+                Message.WParam := Message.WParam or EC_LEFTMARGIN;
+                Message.LParam := MakeLong(Word(FLeftMargin), HiWord(Message.LParam));
+            end;
+        end;
         WM_GETDLGCODE:
         begin
             FPreviousWindowProc(Message);
@@ -639,9 +754,9 @@ begin
             if Message.LParam <> 0 then
             begin
                 KeyMessage := PMsg(Message.LParam);
-                if ((KeyMessage.message = WM_KEYDOWN) and (KeyMessage.wParam = Ord('A')) and
-                    (GetKeyState(VK_CONTROL) < 0)) or
-                    ((KeyMessage.message = WM_CHAR) and (KeyMessage.wParam = 1)) then
+                if (KeyMessage.message = WM_KEYDOWN) and (KeyMessage.wParam = Ord('A'))
+                    and (GetKeyState(VK_CONTROL) < 0)
+                    or (KeyMessage.message = WM_CHAR) and (KeyMessage.wParam = 1) then
                 begin
                     Message.Result := Message.Result or DLGC_WANTMESSAGE;
                 end;
@@ -666,9 +781,13 @@ begin
             begin
                 FClickCount := 1;
             end
+            else if FClickCount = 2 then
+            begin
+                FClickCount := 3;
+            end
             else
             begin
-                Inc(FClickCount);
+                FClickCount := 2;
             end;
             FClickPoint := Point;
             FClickTime := Time;
@@ -777,6 +896,10 @@ begin
     end;
 
     FPreviousWindowProc(Message);
+    if (Message.Msg = WM_SETFONT) and (FLeftMargin >= 0) then
+    begin
+        SendMessage(FEdit.Handle, EM_SETMARGINS, EC_LEFTMARGIN, FLeftMargin);
+    end;
 end;
 
 end.

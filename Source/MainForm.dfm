@@ -1,4 +1,4 @@
-object MainForm: TMainForm
+object MainWindow: TMainForm
   Left = 192
   Top = 107
   BorderIcons = [biSystemMenu, biMinimize]
@@ -190,6 +190,26 @@ object MainForm: TMainForm
     TabOrder = 9
     OnClick = CopyButtonClick
   end
+  object PrintButton: TButton
+    Left = 174
+    Top = 254
+    Width = 75
+    Height = 23
+    Anchors = [akLeft, akBottom]
+    Caption = '&Print...'
+    TabOrder = 10
+    OnClick = PrintClick
+  end
+  object AboutButton: TButton
+    Left = 257
+    Top = 254
+    Width = 75
+    Height = 23
+    Anchors = [akLeft, akBottom]
+    Caption = '&About...'
+    TabOrder = 11
+    OnClick = AboutClick
+  end
   object CloseButton: TButton
     Left = 372
     Top = 254
@@ -199,7 +219,7 @@ object MainForm: TMainForm
     Cancel = True
     Caption = 'Close'
     Default = True
-    TabOrder = 10
+    TabOrder = 12
     OnClick = CloseButtonClick
   end
 end
