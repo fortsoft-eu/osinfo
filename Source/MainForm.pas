@@ -73,7 +73,7 @@ type
         // Closes the main form; the button also handles Escape through its Cancel property.
         procedure CloseButtonClick(Sender: TObject);
 
-        // KeyPreview routes F5 here even when one of the read-only edits has keyboard focus.
+        // Handles Refresh and Print even when a read-only edit has focus.
         procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 
     private
@@ -528,13 +528,18 @@ begin
     DotNetEdit.Text := GetAvailableDotNetRuntimes;
 end;
 
-// KeyPreview routes F5 here even when one of the read-only edits has keyboard focus.
+// Handles Refresh and Print even when a read-only edit has focus.
 procedure TMainForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
     if Key = VK_F5 then
     begin
         RefreshInformation;
         Key := 0;
+    end
+    else if (Key = Ord('P')) and (ssCtrl in Shift) then
+    begin
+        Key := 0;
+        PrintClick(PrintButton);
     end;
 end;
 
@@ -611,7 +616,7 @@ begin
     begin
         Product.Name := ProductName;
         Product.Description := 'Brief Windows system information.';
-        Product.WebsiteUrl := 'https://github.com/fortsoft-eu/osinfo';
+        Product.WebsiteUrl := 'https://fortsoft.eu/osinfo/';
         Product.CopyrightNotice := WideString('Copyright ') + WideChar($00A9) + ' Petr ' + WideChar($010C)
             + 'ervinka - FortSoft 2026';
         FAboutForm := TAboutForm.Create(Self, Product, True);

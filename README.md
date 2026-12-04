@@ -11,7 +11,7 @@ This README is the application's user guide and project documentation.
 2. Read the information in the main window. You can select and copy text from every field.
 3. Click **Refresh** or press **F5** to read all information again.
 4. Click **Copy** to copy the complete displayed report to the clipboard.
-5. Click **Print** to print the displayed report.
+5. Click **Print** or press **Ctrl+P** to print the displayed report.
 6. Click **About** to view the version and license. Use **Ctrl+F** to search the license, **F3** or
    **Shift+F3** to repeat the search, and **Ctrl+P** to print it.
 7. Click **Close** or press **Esc** to exit.
