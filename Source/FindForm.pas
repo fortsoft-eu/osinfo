@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.1.1
+Last modified for version 2.0.0.0
 }
 
 unit FindForm;
@@ -112,6 +112,9 @@ type
 function GetFindForm(CreateIfNeeded: Boolean): TFindForm;
 procedure RetargetVisibleFind(Target: TCustomEdit; ModalDialog: Boolean);
 procedure ReleaseFindTarget(Target, ReturnTarget: TCustomEdit);
+
+var
+    FindHelpRequested: TNotifyEvent;
 
 implementation
 
@@ -735,10 +738,15 @@ begin
     end;
 end;
 
-// Handles Find Next, reverse Enter, and Escape shortcuts.
+// Handles Help, Find Next, reverse Enter, and Escape shortcuts.
 procedure TFindForm.KeyDown(var Key: Word; Shift: TShiftState);
 begin
-    if Key = VK_F3 then
+    if (Key = VK_F1) and Assigned(FindHelpRequested) then
+    begin
+        Key := 0;
+        FindHelpRequested(Self);
+    end
+    else if Key = VK_F3 then
     begin
         Key := 0;
         FindNext(ssShift in Shift);
