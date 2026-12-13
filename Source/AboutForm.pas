@@ -21,7 +21,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Last modified for version 1.1.1.1
+Last modified for version 2.0.0.0
 }
 
 unit AboutForm;
@@ -94,6 +94,7 @@ type
         procedure CopyText(const Text: WideString; const ErrorText: string);
     protected
         procedure CreateParams(var Params: TCreateParams); override;
+        procedure CreateWnd; override;
         procedure Activate; override;
         procedure DoHide; override;
         procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -141,6 +142,25 @@ begin
         Params.WndParent := 0;
         Params.ExStyle := Params.ExStyle or WS_EX_APPWINDOW;
     end;
+end;
+
+// Removes system-menu commands that are unavailable for the fixed-size About window.
+procedure TAboutForm.CreateWnd;
+var
+    SysMenu: HMENU;
+begin
+    inherited CreateWnd;
+    SysMenu := GetSystemMenu(Handle, False);
+    if not (biMinimize in BorderIcons) then
+    begin
+        DeleteMenu(SysMenu, SC_TASKLIST, MF_BYCOMMAND);
+        DeleteMenu(SysMenu, 7, MF_BYPOSITION);
+        DeleteMenu(SysMenu, 5, MF_BYPOSITION);
+        DeleteMenu(SysMenu, SC_MINIMIZE, MF_BYCOMMAND);
+        DeleteMenu(SysMenu, SC_RESTORE, MF_BYCOMMAND);
+    end;
+    DeleteMenu(SysMenu, SC_MAXIMIZE, MF_BYCOMMAND);
+    DeleteMenu(SysMenu, SC_SIZE, MF_BYCOMMAND);
 end;
 
 // Updates the native owner, extended style, and frame for the current dialog mode.
