@@ -98,6 +98,8 @@ type
         procedure CreateWnd; override;
         procedure DoShow; override;
         procedure WndProc(var Message: TMessage); override;
+        procedure WMUpdateUIState(var Message: TMessage); message WM_UPDATEUISTATE;
+        procedure WMSysCommand(var Message: TMessage); message WM_SYSCOMMAND;
         procedure KeyDown(var Key: Word; Shift: TShiftState); override;
         procedure Notification(Component: TComponent; Operation: TOperation); override;
     public
@@ -736,6 +738,24 @@ begin
             LayoutControls;
         end;
     end;
+end;
+
+// Invalidates the form and its child controls after keyboard cues change.
+procedure TFindForm.WMUpdateUIState(var Message: TMessage);
+begin
+    inherited;
+    RedrawWindow(Handle, nil, 0, RDW_INVALIDATE or RDW_ERASE or RDW_ALLCHILDREN);
+end;
+
+// Keeps the active window focused when Alt invokes menu mode without a mnemonic.
+procedure TFindForm.WMSysCommand(var Message: TMessage);
+begin
+    if (Message.WParam and $FFF0 = SC_KEYMENU) and (Message.LParam = 0) then
+    begin
+        Message.Result := 0;
+        Exit;
+    end;
+    inherited;
 end;
 
 // Handles Help, Find Next, reverse Enter, and Escape shortcuts.
